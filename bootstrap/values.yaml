@@ -10,7 +10,6 @@ ui:
 llm:
   model: llama-scout-17b
   apiUrl: ""
-  apiKey: ""
 
 vertex:
   enabled: false

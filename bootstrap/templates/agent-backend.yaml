@@ -32,7 +32,10 @@ spec:
             - name: LLM_API_URL
               value: {{ .Values.llm.apiUrl | quote }}
             - name: LLM_API_KEY
-              value: {{ .Values.llm.apiKey | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: llm-api-credentials
+                  key: LLM_API_KEY
             - name: MODEL_NAME
               value: {{ .Values.llm.model | quote }}
             - name: MAX_TOKENS

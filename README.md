@@ -120,7 +120,6 @@ backend:
 llm:
   model: granite-3-2-8b-instruct
   apiUrl: ""       # LiteMaaS endpoint (injected by agnosticv)
-  apiKey: ""       # LiteMaaS key (injected by agnosticv)
 
 sandbox:
   runcNamespace: runc-warmpool
@@ -166,7 +165,9 @@ See [`06-security-demo/README.md`](06-security-demo/README.md) for attack payloa
 
 ### Changing the Model
 
-In workshop mode, the model is configured via agnosticv (LiteMaaS). For manual deployment, edit `04-agent-backend/deployment.yaml`:
+In workshop mode, the model and endpoint are configured via agnosticv (LiteMaaS). For Helm deployments, set the non-secret `llm.model` and `llm.apiUrl` values, and create Secret `llm-api-credentials` in the backend namespace with key `LLM_API_KEY` before syncing. Never put the API key in Helm values or Git.
+
+The separate manual deployment manifest (`04-agent-backend/deployment.yaml`) is not used by the Helm/Argo CD deployment. If using it independently, supply the key through a Kubernetes Secret rather than a plain environment value:
 
 ```yaml
 env:
@@ -175,7 +176,10 @@ env:
   - name: LLM_API_URL
     value: "https://your-endpoint/v1"
   - name: LLM_API_KEY
-    value: "your-key"
+    valueFrom:
+      secretKeyRef:
+        name: llm-api-credentials
+        key: LLM_API_KEY
 ```
 
 ### Warm Pool Size
