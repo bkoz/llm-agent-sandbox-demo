@@ -78,11 +78,12 @@ export TENANT=your-tenant
 export SUBSCRIPTION=your-subcription
 export RESOURCEGROUP=your-resource-group
 
-curl -L https://aka.ms/InstallAzureCli | bash
+curl -sL https://aka.ms/InstallAzureCli | bash
 ```
 #### Login to Azure (only one of these methods may be necessary).
-```
+
 Login using the subscription using the service principal:
+
 ```bash
 az login --service-principal -u $CLIENT_ID -p $PASSWORD --tenant $TENANT
 ```
