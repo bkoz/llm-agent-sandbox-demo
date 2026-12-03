@@ -15,7 +15,7 @@ The pod spec is **identical** for both runtimes — same `hostPID`, same `privil
 
 ## How It Works
 
-In the workshop deployment (Helm chart via ArgoCD), the security demo is **pre-deployed** as part of the chart — no manual setup needed. The Helm chart creates:
+In the GitOps deployment, the security demo is **pre-deployed** as part of the Helm chart. The chart creates:
 
 - **Two warm pool namespaces**: `runc-warmpool` (runc runtime) and `kata-warmpool` (kata runtime)
 - **Victim pod**: `payment-service` in the `victim` namespace with fake credentials in env vars
@@ -80,33 +80,6 @@ VM isolation is working - /proc only shows this VM's processes.
 ./switch-to-runc.sh
 ```
 
-## Quick Start (Manual Deployment)
-
-If deploying manually (not via the Helm chart), deploy the standalone resources:
-
-```bash
-# Deploy victim pod
-oc create namespace victim --dry-run=client -o yaml | oc apply -f -
-oc apply -f victim-pod/deployment.yaml
-oc rollout status deployment/payment-service -n victim
-
-# Deploy RBAC (SCC + ServiceAccount)
-oc apply -f rbac/scc-and-sa.yaml
-
-# Deploy sandbox templates and warm pools
-oc apply -f sandbox-templates/
-```
-
-Then use `oc set env` to switch the agent-backend between warm pool names:
-
-```bash
-# Runc (vulnerable)
-oc set env deployment/agent-backend -n llm-sandbox-demo WARMPOOL_NAME=code-sandbox-pool-runc-hostpid
-
-# Kata (protected)
-oc set env deployment/agent-backend -n llm-sandbox-demo WARMPOOL_NAME=code-sandbox-pool-kata-hostpid
-```
-
 ## Why This Works
 
 **With runc**: The container shares the node's kernel. `hostPID: true` exposes every process on the node in `/proc`, and `privileged: true` grants the SELinux context (`spc_t`) needed to read `/proc/<pid>/environ` across container boundaries. Together, this lets the attack code read environment variables — passwords, API keys, tokens — from any pod on the same node.
@@ -140,17 +113,8 @@ oc set env deployment/agent-backend -n llm-sandbox-demo WARMPOOL_NAME=code-sandb
 ├── README.md                        # This file
 ├── switch-to-kata.sh                # Switch agent-backend to kata-warmpool namespace
 ├── switch-to-runc.sh                # Switch agent-backend back to runc-warmpool namespace
-├── victim-pod/
-│   └── deployment.yaml              # Payment service with secrets in env vars
-├── rbac/
-│   └── scc-and-sa.yaml             # Custom SCC (hostPID + privileged) + ServiceAccount
-├── sandbox-templates/               # Standalone templates (for manual deployment only)
-│   ├── runc-hostpid.yaml           # Runc template with hostPID (vulnerable)
-│   ├── runc-warmpool.yaml          # Warm pool for runc
-│   ├── kata-hostpid.yaml           # Kata template with hostPID (protected)
-│   └── kata-warmpool.yaml          # Warm pool for kata
 └── attack-payloads/
     └── ATTACKS.md                   # Attack code + expected output
 ```
 
-In workshop mode (Helm chart), the resources in `victim-pod/`, `rbac/`, and `sandbox-templates/` are deployed by `bootstrap/templates/sandbox.yaml` and do not need to be applied manually.
+The victim workload, SCC/RBAC, and runtime-specific SandboxTemplates and WarmPools are deployed by `bootstrap/templates/sandbox.yaml`.
