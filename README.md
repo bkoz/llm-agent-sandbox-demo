@@ -49,7 +49,7 @@ Namespaces:
 | **Agent Sandbox Operator** | Creates and manages isolated sandbox pods (installed by the Helm chart) |
 | **Warm Pools** | 2 pre-warmed pods in each namespace (`runc-warmpool` and `kata-warmpool`) ready for instant code execution |
 | **Chat UI** | Lightweight single-page chat app (nginx + HTML) with streaming, syntax highlighting, and Run buttons |
-| **OSC (OpenShift Sandboxed Containers)** | Provides the `kata` RuntimeClass for VM-isolated sandboxes (installed by Ansible workload) |
+| **OSC (OpenShift Sandboxed Containers)** | Provides the `kata` RuntimeClass for VM-isolated sandboxes (installed by the ARO bootstrap or AgnosticV) |
 
 ## Deployment Modes
 
@@ -74,21 +74,6 @@ For the agent-sandbox workshop on RHDP, everything is deployed automatically:
    - SCC and RBAC for the hostPID security demo
 
 Helm values are injected by agnosticv via `ocp4_workload_gitops_bootstrap_helm_values`.
-
-### Manual (deploy.sh)
-
-For local development or standalone clusters:
-
-```bash
-./deploy.sh
-```
-
-Prerequisites:
-- OpenShift 4.14+ cluster
-- `oc` CLI logged in as cluster-admin
-- Agent Sandbox operator already installed
-- For kata demo: OSC operator installed with `kata` RuntimeClass (see `01-operators/`)
-- LLM endpoint (set `LLM_API_KEY` env var, or GCP credentials for Vertex AI)
 
 ### Repeatable ARO GitOps deployment
 
@@ -115,6 +100,7 @@ The `bootstrap/` directory contains a Helm chart deployed by ArgoCD:
 bootstrap/
 ├── Chart.yaml
 ├── values.yaml              # defaults (overridden by agnosticv)
+├── argocd/                  # CLI bootstrap operators and scoped Argo RBAC
 ├── files/
 │   └── index.html           # chat UI page
 └── templates/
@@ -184,24 +170,9 @@ See [`06-security-demo/README.md`](06-security-demo/README.md) for attack payloa
 
 In workshop mode, the model and endpoint are configured via agnosticv (LiteMaaS). For Helm deployments, set the non-secret `llm.model` and `llm.apiUrl` values, and create Secret `llm-api-credentials` in the backend namespace with key `LLM_API_KEY` before syncing. Never put the API key in Helm values or Git.
 
-The separate manual deployment manifest (`04-agent-backend/deployment.yaml`) is not used by the Helm/Argo CD deployment. If using it independently, supply the key through a Kubernetes Secret rather than a plain environment value:
-
-```yaml
-env:
-  - name: MODEL_NAME
-    value: "granite-3-2-8b-instruct"
-  - name: LLM_API_URL
-    value: "https://your-endpoint/v1"
-  - name: LLM_API_KEY
-    valueFrom:
-      secretKeyRef:
-        name: llm-api-credentials
-        key: LLM_API_KEY
-```
-
 ### Warm Pool Size
 
-In the Helm chart, set `agentSandbox.warmPoolReplicas` in `bootstrap/values.yaml`. For manual deployment, edit `02-sandbox/warm-pool.yaml`.
+Set `agentSandbox.warmPoolReplicas` in `bootstrap/values.yaml`.
 
 ## Troubleshooting
 
@@ -233,7 +204,6 @@ oc get application -n openshift-gitops
 
 ```
 llm-agent-sandbox-demo/
-├── deploy.sh                    # Manual deployment script
 ├── bootstrap/                   # Helm chart (deployed by ArgoCD in workshop mode)
 │   ├── Chart.yaml
 │   ├── values.yaml
@@ -242,18 +212,11 @@ llm-agent-sandbox-demo/
 │   └── templates/
 ├── scripts/deploy-aro-gitops.sh # Repeatable ARO/GitOps CLI bootstrap
 ├── docs/ARO-GITOPS-REDEPLOY.md  # Prerequisites and redeploy runbook
-├── 01-operators/                # Operator install scripts (reference / manual use)
-│   ├── agent-sandbox/
-│   └── openshift-sandboxed-containers/
-├── 02-sandbox/                  # Standalone sandbox template + warm pool YAMLs
 ├── 03-sandbox-app/              # Sandbox container image (Dockerfile + Python)
 ├── 04-agent-backend/            # Agent backend (FastAPI app + Dockerfile)
 ├── 05-chat-ui/                  # Chat UI (HTML + nginx config)
 └── 06-security-demo/            # Security demo (switch scripts, attack payloads)
     ├── switch-to-kata.sh
     ├── switch-to-runc.sh
-    ├── victim-pod/
-    ├── rbac/
-    ├── sandbox-templates/
     └── attack-payloads/
 ```
