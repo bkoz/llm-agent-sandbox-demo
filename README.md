@@ -90,6 +90,23 @@ Prerequisites:
 - For kata demo: OSC operator installed with `kata` RuntimeClass (see `01-operators/`)
 - LLM endpoint (set `LLM_API_KEY` env var, or GCP credentials for Vertex AI)
 
+### Repeatable ARO GitOps deployment
+
+For an isolated, disposable ARO cluster, the full CLI-only GitOps bootstrap is
+packaged in [`docs/ARO-GITOPS-REDEPLOY.md`](docs/ARO-GITOPS-REDEPLOY.md):
+
+```bash
+az login
+oc login --server="$ARO_API_SERVER" --token="$ARO_TOKEN"
+bash scripts/deploy-aro-gitops.sh
+```
+
+The script installs GitOps, OSC/Kata peer pods, and the Agent Sandbox Operator;
+creates the Argo CD permissions and Application; prompts securely for the MaaS
+key; then performs one manual sync and waits for the rollout. It creates a
+Standard Public IP/NAT Gateway if needed, which can incur ongoing Azure charges.
+Never run it against a shared or production cluster.
+
 ## Helm Chart (bootstrap/)
 
 The `bootstrap/` directory contains a Helm chart deployed by ArgoCD:
@@ -220,8 +237,11 @@ llm-agent-sandbox-demo/
 ├── bootstrap/                   # Helm chart (deployed by ArgoCD in workshop mode)
 │   ├── Chart.yaml
 │   ├── values.yaml
+│   ├── argocd/                   # CLI bootstrap operators and scoped Argo RBAC
 │   ├── files/index.html
 │   └── templates/
+├── scripts/deploy-aro-gitops.sh # Repeatable ARO/GitOps CLI bootstrap
+├── docs/ARO-GITOPS-REDEPLOY.md  # Prerequisites and redeploy runbook
 ├── 01-operators/                # Operator install scripts (reference / manual use)
 │   ├── agent-sandbox/
 │   └── openshift-sandboxed-containers/
