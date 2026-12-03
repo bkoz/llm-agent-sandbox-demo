@@ -55,30 +55,49 @@ Namespaces:
 
 ### Workshop / RHDP (Helm chart via ArgoCD)
 
-For the agent-sandbox workshop on RHDP, everything is deployed automatically:
-
-1. **AgnosticV** provisions an ARO cluster and runs infra workloads:
-   - OpenShift GitOps (ArgoCD)
-   - LiteMaaS (LLM access)
-   - `ocp4_workload_osc_configure_aro` (installs OSC, configures peer pods, creates `kata` RuntimeClass)
-   - `ocp4_workload_gitops_bootstrap` (creates ArgoCD Application pointing to `bootstrap/`)
-   - Showroom (workshop instructions)
-
-2. **ArgoCD** syncs the **Helm chart** in `bootstrap/`, which deploys:
-   - Agent Sandbox operator (Namespace + OperatorGroup + Subscription)
-   - Namespaces: `llm-sandbox-demo`, `web-ui`, `runc-warmpool`, `kata-warmpool`, `victim`
-   - Agent backend (defaults to `runc-warmpool`; runtime switch uses ConfigMap `sandbox-runtime`)
-   - Chat UI with Route
-   - SandboxTemplates and WarmPools in both runc and kata namespaces
-   - Victim payment-service pod (security demo)
-   - SCC and RBAC for the hostPID security demo
-
-Helm values are injected by agnosticv via `ocp4_workload_gitops_bootstrap_helm_values`.
+For the agent-sandbox workshop on RHDP, order that catalog item and everything is deployed automatically.
+This repo is for those who want to deploy this demo directly on Azure Red Hat Openshift (ARO).
 
 ### Repeatable ARO GitOps deployment
 
-For an isolated, disposable ARO cluster, the full CLI-only GitOps bootstrap is
-packaged in [`docs/ARO-GITOPS-REDEPLOY.md`](docs/ARO-GITOPS-REDEPLOY.md):
+#### Prerequisites
+
+- For now, order the **Understanding Confidential Containers Workshop on ARO** catalog item from the RHDP.
+- Install the `oc` client on your local system.
+
+#### Set the necessary azure variables and login to Azure. 
+The following info is provided by the RHDP once
+the provision has completed.
+
+Example:
+```bash
+export GUID=your-guid
+export CLIENT_ID=your-client-id
+export PASSWORD=your-password
+export TENANT=your-tenant
+export SUBSCRIPTION=your-subcription
+export RESOURCEGROUP=your-resource-group
+
+curl -L https://aka.ms/InstallAzureCli | bash
+```
+#### Login to Azure (only one of these methods may be necessary).
+```
+Login using the subscription using the service principal:
+```bash
+az login --service-principal -u $CLIENT_ID -p $PASSWORD --tenant $TENANT
+```
+Login using using web authentication and your SSO credentials:
+```bash
+az login --tenant $TENANT
+```
+Set your account.
+```bash
+az account set --subscription $SUBSCRIPTION
+```
+
+#### Login to both the open shift console and via the `oc` cli on a terminal.
+
+#### Finally, run the install script. It will take several minutes to finish.
 
 ```bash
 az login
@@ -86,55 +105,16 @@ oc login --server="$ARO_API_SERVER" --token="$ARO_TOKEN"
 bash scripts/deploy-aro-gitops.sh
 ```
 
+For an isolated, disposable ARO cluster, the full CLI-only GitOps bootstrap is
+packaged in [`docs/ARO-GITOPS-REDEPLOY.md`](docs/ARO-GITOPS-REDEPLOY.md):
+
 The script installs GitOps, OSC/Kata peer pods, and the Agent Sandbox Operator;
 creates the Argo CD permissions and Application; prompts securely for the MaaS
 key; then performs one manual sync and waits for the rollout. It creates a
 Standard Public IP/NAT Gateway if needed, which can incur ongoing Azure charges.
 Never run it against a shared or production cluster.
 
-## Helm Chart (bootstrap/)
-
-The `bootstrap/` directory contains a Helm chart deployed by ArgoCD:
-
-```
-bootstrap/
-├── Chart.yaml
-├── values.yaml              # defaults (overridden by agnosticv)
-├── argocd/                  # CLI bootstrap operators and scoped Argo RBAC
-├── files/
-│   └── index.html           # chat UI page
-└── templates/
-    ├── namespaces.yaml       # llm-sandbox-demo, web-ui
-    ├── agent-sandbox-operator.yaml  # operator install (sync-wave 0-1)
-    ├── agent-backend.yaml    # SA, Deployment, Service
-    ├── chat-ui.yaml          # ConfigMap, Deployment, Service, Route
-    └── sandbox.yaml          # warm pool namespaces, victim pod, SCC,
-                              # SandboxTemplates, WarmPools, RBAC
-```
-
-Key values:
-
-```yaml
-backend:
-  namespace: llm-sandbox-demo
-  image: quay.io/eesposit/agent-backend:latest
-  warmPoolName: code-sandbox-pool
-
-llm:
-  model: granite-3-2-8b-instruct
-  apiUrl: ""       # LiteMaaS endpoint (injected by agnosticv)
-
-sandbox:
-  runcNamespace: runc-warmpool
-  kataNamespace: kata-warmpool
-
-agentSandbox:
-  channel: preview-0.9
-  sandboxImage: quay.io/eesposit/python-runtime-sandbox:latest
-  warmPoolReplicas: 2
-```
-
-## Switching Between Runtimes
+## Switching Between Sandbox Runtimes
 
 The agent-backend reads `SANDBOX_NAMESPACE` to decide which warm pool to claim sandboxes from. Both pools are pre-built and ready at deploy time.
 
@@ -198,25 +178,4 @@ oc get configmap sandbox-runtime -n llm-sandbox-demo -o jsonpath='{.data.SANDBOX
 
 # Check ArgoCD sync status (workshop mode)
 oc get application -n openshift-gitops
-```
-
-## Directory Layout
-
-```
-llm-agent-sandbox-demo/
-├── bootstrap/                   # Helm chart (deployed by ArgoCD in workshop mode)
-│   ├── Chart.yaml
-│   ├── values.yaml
-│   ├── argocd/                   # CLI bootstrap operators and scoped Argo RBAC
-│   ├── files/index.html
-│   └── templates/
-├── scripts/deploy-aro-gitops.sh # Repeatable ARO/GitOps CLI bootstrap
-├── docs/ARO-GITOPS-REDEPLOY.md  # Prerequisites and redeploy runbook
-├── 03-sandbox-app/              # Sandbox container image (Dockerfile + Python)
-├── 04-agent-backend/            # Agent backend (FastAPI app + Dockerfile)
-├── 05-chat-ui/                  # Chat UI (HTML + nginx config)
-└── 06-security-demo/            # Security demo (switch scripts, attack payloads)
-    ├── switch-to-kata.sh
-    ├── switch-to-runc.sh
-    └── attack-payloads/
 ```
