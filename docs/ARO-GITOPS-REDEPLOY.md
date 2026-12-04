@@ -59,6 +59,27 @@ At the MaaS API-key prompt, paste the newly issued key; input is not echoed.
 The key is stored as `llm-api-credentials` in `llm-sandbox-demo`. Do not pass
 the key as a command-line argument or environment variable.
 
+## Teardown
+
+For a full teardown of this isolated deployment, run:
+
+```bash
+bash scripts/teardown-aro-gitops.sh
+```
+
+The teardown removes the demo Application and its namespaces, Kata/OSC and
+Agent Sandbox configuration, deployment-installed operators and permissions,
+and the peer-pod NAT Gateway/Public IP. It does **not** delete the ARO cluster,
+VNet, subnet, NSG, or resource groups. It displays the target cluster and
+Azure resources and requires separate typed confirmations for cluster and
+Azure changes. Use it only on the isolated cluster; each listed app namespace
+is deleted in full. It refuses to remove shared Argo CD, Kata, Sandbox, or
+Azure resources when it detects resources outside this deployment's scope,
+including a NAT Gateway attached to another subnet. It retains other
+operator-provided CRD definitions rather than deleting APIs that may be used
+by unrelated resources. Before deleting the default Argo CD instance, it
+disables automatic recreation and removes the default `GitopsService` owner.
+
 ## Manual sync and lifecycle
 
 The script triggers one sync but leaves Argo CD automated sync and pruning
