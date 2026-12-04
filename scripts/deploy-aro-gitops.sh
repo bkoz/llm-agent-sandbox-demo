@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." >/dev/null && pwd)"
 
 APP_NAME="llm-agent-sandbox-demo"
 APP_NAMESPACE="openshift-gitops"
@@ -314,6 +314,7 @@ spec:
 KATA_CONFIG
 
 log "Waiting for Kata worker reconfiguration and peer-pod image creation."
+oc wait --for=create machineconfigpool/kata-oc --timeout=45m
 oc wait --for=condition=Updated machineconfigpool/kata-oc --timeout=45m
 kata_elapsed=0
 while (( kata_elapsed < WAIT_SECONDS )); do
